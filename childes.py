@@ -311,6 +311,25 @@ IT_CONTRACTIONS = {
 # IT_MONOSYLLABIC_GEMINATING_IMP.
 IT_CONTRACTIONS_VETOED = {'dai', 'dallo', 'dalla', 'dalle', 'dagli'}
 
+# The veto is lifted by context for dalla/dalle/dallo. In the Italian silver
+# 'dalla' is the contraction 132 times in 138 (dalla nonna, dalla finestra); the
+# verb (dà + la) comes right before an a-phrase, an adverb, an article or a
+# pronoun (dalla a mamma, dallo qui, dalle un pochino). So they are split unless
+# the next word is in IT_DA_VERB_NEXT or is punctuation. 'dai' and 'dagli' stay
+# vetoed: 'dai un bacino', 'dai i bacini' are the verb before an article, and
+# 'dai nonni' cannot be told apart from them before the parse.
+IT_DA_HOMOGRAPHS = {'dalla': 'da la', 'dalle': 'da le', 'dallo': 'da lo'}
+IT_DA_VERB_NEXT = {
+    'a', 'al', 'allo', 'alla', 'ai', 'agli', 'alle', "all'", 'ad', "a'",
+    'qui', 'qua', 'là', 'lì', 'via', 'su', 'giù',
+    'il', 'lo', 'la', 'i', 'gli', 'le', "l'", 'un', 'uno', 'una', "un'",
+    'questo', 'questa', 'questi', 'queste', 'quello', 'quella', 'quelli',
+    'quelle', 'quel', 'quei', 'quegli',
+    'io', 'tu', 'me', 'te', 'lui', 'lei', 'noi', 'voi', 'loro',
+    'anche', 'pure', 'subito', 'ancora', 'adesso', 'ora', 'solo', 'più', 'pió',
+    'già', 'bene',
+    'dalla', 'dalle', 'dallo', 'dai', 'dagli',
+}
 
 # German preposition+article contractions. UD German has exactly one class of
 # multiword token - "the contractions of prepositions and definite articles"
@@ -994,7 +1013,9 @@ class ChatProcessor:
         silently rewrite genuine 'con la' as 'colla' - which is also the noun
         'glue'. Marking keeps the surface faithful and restores the capital for
         free. di-forms are not listed (ambiguous, must stay fused) and neither
-        are the dare-homographs (IT_CONTRACTIONS_VETOED).
+        are the dare-homographs (IT_CONTRACTIONS_VETOED); of these, dalla/dalle/
+        dallo are split when the next word is not one that follows the verb
+        (IT_DA_HOMOGRAPHS, IT_DA_VERB_NEXT).
 
         Runs after split_italian_enclitics(), so the multiword-token groups and
         MISC keys it returned are re-indexed here for the tokens inserted.
@@ -1004,6 +1025,10 @@ class ChatProcessor:
         for i, t in enumerate(toks, 1):
             shift[i] = len(out) + 1
             rep = IT_CONTRACTIONS.get(t.lower())
+            if rep is None and t.lower() in IT_DA_HOMOGRAPHS and i < len(toks):
+                nxt = toks[i].lower()
+                if re.match(r"\w", nxt) and nxt not in IT_DA_VERB_NEXT:
+                    rep = IT_DA_HOMOGRAPHS[t.lower()]
             if rep is None:
                 out.append(t)
                 continue
