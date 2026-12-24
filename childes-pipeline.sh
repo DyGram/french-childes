@@ -12,7 +12,7 @@
 # USAGE
 #   childes-pipeline.sh [options] <chat_file.cha[.gz]>
 #
-#   -l, --lang LANG   fr | de | it | en-na | en-uk  (aliases accepted, see below)
+#   -l, --lang LANG   fr | de | it | es | en-na | en-uk  (aliases accepted, see below)
 #                     Default: inferred from the current directory name.
 #   -1, --step1       Run only Step 1 (childes.py)
 #   -2, --step2       Run only Step 2 (dql.py)
@@ -115,6 +115,19 @@ apply_language_profile() {
         EXTRA_FLAGS="--verb_lexicon ${IT_DIR}/italian-verbs.grewlex.tsv --enclitic_stoplist ${IT_DIR}/italian-noclitic.txt"
         POS_UTTERANCE='^(AUX|VERB|VER)'   # tagger: VER:pres, VER:impe ...
         ;;
+      es)
+        LANG_NAME="Spanish"
+        TAGGER_PAR="${DATAPATH}/spanish.par"
+        # AnCora rather than GSD: on 16 CHILDES sessions (7,799 utterances) GSD tags
+        # child forms and interjections (ah, eh, guau) as X, AnCora as INTJ;
+        # attachment quality was a tie. Pinned, as for Italian.
+        API_MODEL="spanish-ancora-ud-2.17-251125"
+        GRS_FILE=""                       # no post-parse rules for Spanish yet
+        HTML_DIR="ch_es"
+        DQL_REQUESTS="childes-spanish.query"
+        EXTRA_FLAGS=""
+        POS_UTTERANCE='^(AUX|VERB|V)'     # tagger: VLfin, VSfin, VHinf ...
+        ;;
       en-na)
         LANG_NAME="English (North America)"
         TAGGER_PAR="${DATAPATH}/english.par"
@@ -150,6 +163,7 @@ resolve_lang_key() {
         fr|fra|fre|fr-fr|french|francais|français)         LANG_KEY="fr"    ;;
         de|deu|ger|de-de|german|deutsch)                   LANG_KEY="de"    ;;
         it|ita|it-it|italian|italiano)                     LANG_KEY="it"    ;;
+        es|spa|es-es|spanish|espanol|español)              LANG_KEY="es"    ;;
         en-na|na|us|usa|eng-na|english-na|american)        LANG_KEY="en-na" ;;
         en-uk|uk|gb|eng-uk|english-uk|british)             LANG_KEY="en-uk" ;;
         en|eng|english)                                    LANG_KEY="en-?"  ;;

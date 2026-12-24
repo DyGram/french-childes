@@ -700,7 +700,20 @@ class ChatProcessor:
         """
         if self.args.fuse_contractions == 'yes': return True
         if self.args.fuse_contractions == 'no': return False
+        if self.is_spanish(): return False   # 'spa, fra' sessions: del/al are split by UDPipe
         return bool(getattr(self, 'language', '') and re.search(r'fra|french|ita|italian', self.language))
+
+    def is_spanish(self):
+        """
+        Whether the session's FIRST language is Spanish.
+
+        The other language checks search the whole @ID language field, which is
+        right for their corpora. Spanish CHILDES lists a second language on many
+        sessions that are Spanish throughout ('spa, eng' in 125 of 137 AguadoOrea/
+        Pine files, 'spa, fra', 'spa, eus'), so a whole-field search would send
+        them to the English or French rules. Only the first code is used here.
+        """
+        return bool(re.match(r'\s*(spa|spanish)\b', getattr(self, 'language', '') or ''))
 
     def split_german_here(self):
         """
@@ -917,7 +930,13 @@ class ChatProcessor:
         handed to tokenise() for the tagger/FORM input - so both stay in sync
         instead of '# text' retaining noise that tokenise() alone used to strip.
         """
-        if hasattr(self, 'language') and re.search(r'eng|english', self.language):
+        if self.is_spanish():
+            # Phoneme lengthening: Nieva 'a:quí', LlinasOjea 'estropea:da:'. Left in,
+            # a word-final colon becomes a ':' token of its own (196 in a 7,799-
+            # utterance sample). Same rule as French.
+            s = re.sub(r'([^\W\d_]):+', r'\1', s)
+            s = re.sub(r'\s+', ' ', s).strip()
+        elif hasattr(self, 'language') and re.search(r'eng|english', self.language):
             # English UK: Forrester has arrows in utterances (for intonation?)
             s = re.sub(r" ?[↗→↓∇] ?", r"", s)  # *FAT:	of the thunder ↗
             s = re.sub(r"(\w):+(\w)", r"\1\2", s)  # n::::O →
@@ -1043,7 +1062,11 @@ class ChatProcessor:
         because with a tagger the token grid it produces IS what the parser receives.
         """
         mwt, misc = [], {}
-        if hasattr(self, 'language') and re.search(r'fra|french', self.language):
+        if self.is_spanish():
+            # Only reached without --api_model; UDPipe tokenises Spanish otherwise.
+            s = re.sub(r'([,;?.!])(?=\s|$)', r' \1', s)
+            s = re.sub(r'\s+', ' ', s)
+        elif hasattr(self, 'language') and re.search(r'fra|french', self.language):
             if split_contractions:
                 s = re.sub(r'\bAux\b', 'À les', s)
                 s = re.sub(r'\baux\b', 'à les', s)
